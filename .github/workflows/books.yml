@@ -1,0 +1,78 @@
+name: Books
+
+# Goodreads has no way to tell us about a finished book, so look once a day. The list
+# goes to a public R2 bucket of its own: no commit, no deploy.
+on:
+  schedule:
+    - cron: '17 18 * * *' # 03:17 in Tokyo
+  workflow_dispatch:
+
+concurrency:
+  group: books
+
+permissions:
+  contents: read
+
+env:
+  BUCKET: books
+  BUCKET_URL: https://books.r2.frandika.com
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Get the current list
+        run: |
+          mkdir live before
+          for file in books.json covers.json; do
+            status=$(curl -sS --retry 3 -o "live/$file" -w '%{http_code}' "$BUCKET_URL/$file")
+            if [ "$status" = 200 ]; then
+              cp "live/$file" before/
+            elif [ "$status" = 404 ]; then
+              cp "src/lib/data/$file" live/ # the first run
+            else
+              echo "::error::$status for $file" && exit 1
+            fi
+          done
+
+      - name: Ask Goodreads
+        run: node scripts/books.mjs live
+
+      - name: Compare
+        id: compare
+        run: |
+          if diff -rq before live; then
+            echo "Nothing new." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The only step that sees the keys, and they only open this bucket.
+      - name: Upload
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BOOKS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BOOKS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          endpoint="https://$(jq -r .account_id <(grep -v '^\s*//' wrangler.jsonc)).r2.cloudflarestorage.com"
+          # Covers first, so a listed book always has one.
+          for file in covers.json books.json; do
+            aws s3 cp "live/$file" "s3://$BUCKET/$file" --endpoint-url "$endpoint" \
+              --content-type application/json --cache-control 'public, max-age=300'
+          done
+          echo "Updated." >> "$GITHUB_STEP_SUMMARY"

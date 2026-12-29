@@ -1,0 +1,140 @@
+name: Deploy
+
+# Vercel's GitHub integration used to build on push; Cloudflare has no such
+# integration, so this workflow is now the only thing that ships the site.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Never let two deploys race, tests included, or an older commit could go live
+# last. A pull request only needs the run for its newest commit.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('test-{0}', github.head_ref) || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  actions: read # to look up earlier test results
+
+env:
+  # Public CDN URL for the map data — baked into the client bundle at build
+  # time, so it must be present here, not at runtime.
+  PUBLIC_R2_URL: ${{ vars.PUBLIC_R2_URL || 'https://vitae.r2.frandika.com' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same code isn't tested twice: a passing run leaves an artifact named
+      # after a hash of every file except Markdown. So merging a pull request
+      # that passed goes straight to deploying. (Not actions/cache: main can't
+      # read a cache made by a pull request.) A manual run always tests.
+      - name: Look for an earlier pass of the same code
+        id: earlier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          marker="tests-passed-$(git ls-files -s -- ':!*.md' | sha256sum | cut -c1-40)"
+          passes=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$marker" \
+            --jq '[.artifacts[] | select(.expired | not)] | length') || passes=0
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then passes=0; fi
+          echo "marker=$marker" >> "$GITHUB_OUTPUT"
+          if [ "$passes" -gt 0 ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            echo "This code already passed its tests, skipping them." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.earlier.outputs.passed != 'true'
+      - uses: actions/setup-node@v4
+        if: steps.earlier.outputs.passed != 'true'
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.earlier.outputs.passed != 'true'
+      - run: pnpm lint
+        if: steps.earlier.outputs.passed != 'true'
+      - run: pnpm check
+        if: steps.earlier.outputs.passed != 'true'
+      # Makes the production build itself, and uses the runner's own Chrome.
+      - run: pnpm test
+        if: steps.earlier.outputs.passed != 'true'
+
+      - name: Keep pictures of what failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-failures
+          path: .shots/test-results
+          include-hidden-files: true
+          retention-days: 7
+
+      - name: Remember the pass
+        if: steps.earlier.outputs.passed != 'true'
+        run: git rev-parse HEAD > "$RUNNER_TEMP/passed.txt"
+      - uses: actions/upload-artifact@v4
+        if: steps.earlier.outputs.passed != 'true'
+        with:
+          name: ${{ steps.earlier.outputs.marker }}
+          path: ${{ runner.temp }}/passed.txt
+          overwrite: true
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://jovan.frandika.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # sitemap.xml's <lastmod> is derived from the last commit touching the
+          # landing page (see vite.config.ts). A shallow clone would hide that
+          # commit and silently fall back to the deploy date.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Deploy to Cloudflare Workers
+        run: pnpm exec wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          fail=0
+          check() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://jovan.frandika.com$1")
+            if [ "$code" = "$2" ]; then
+              echo "  ok   $1 -> $code"
+            else
+              echo "  FAIL $1 -> $code (expected $2)"; fail=1
+            fi
+          }
+          # Give the new version a moment to roll out.
+          sleep 10
+          check /            200
+          check /journey     200
+          check /resume      308
+          check /robots.txt  200
+          check /sitemap.xml 200
+          check /about       308
+          exit $fail
+
+      - name: Notify IndexNow
+        run: node scripts/submit-indexnow.mjs

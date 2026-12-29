@@ -1,0 +1,20 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "vitae",
+	// Pinned so CI doesn't need an account-listing permission on the API token.
+	"account_id": "91281a0ead04712425d78027b91e76b4",
+	"compatibility_date": "2026-11-29",
+
+	// The build adds the Worker's entry and the assets directory, in a generated
+	// config that `wrangler deploy` picks up through .wrangler/deploy/config.json.
+	"assets": {
+		"binding": "ASSETS"
+	},
+
+	// wrangler creates the DNS record and TLS cert itself. Requires the zone to
+	// be on Cloudflare DNS (frandika.com is) and no conflicting record to exist.
+	"routes": [{ "pattern": "jovan.frandika.com", "custom_domain": true }],
+
+	// Don't also serve the site at vitae.<subdomain>.workers.dev.
+	"workers_dev": false
+}

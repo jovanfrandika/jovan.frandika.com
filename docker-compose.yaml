@@ -1,0 +1,21 @@
+version: '3.7'
+services:
+  vitae:
+    container_name: vitae
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    environment:
+      - NODE_ENV=production
+      - TZ=Asia/Tokyo
+    env_file:
+      - .env
+    restart: unless-stopped
+    ports:
+      - 8000:3000
+    networks:
+      - cordis
+
+networks:
+  cordis:
+    external: true

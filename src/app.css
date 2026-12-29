@@ -1,0 +1,163 @@
+@import '@fontsource/fira-mono';
+/* Display serif, self-hosted (not the Google Fonts CDN): the CSP is
+   font-src 'self', so a third-party font host would simply be blocked.
+   Latin subset, ~21 KB. */
+@import '@fontsource/instrument-serif/400.css';
+
+:root {
+	/* Editorial, after the Koru newspaper layout: a condensed display serif for
+	   headlines, a plain grotesque for reading, mono only for code. */
+	--font-serif: 'Instrument Serif', 'Times New Roman', Times, serif;
+	--font-sans: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+	--font-mono: 'Fira Mono', ui-monospace, Menlo, monospace;
+	font-family: var(--font-sans);
+
+	/* Newsprint: light paper, near-black ink, a grey for body copy. */
+	--paper: #f3f2ee;
+	--ink: #111110;
+	--muted: #6d6c67;
+	--rule: rgba(17, 17, 16, 0.14);
+
+	/* Height of the fixed top nav. Pages with their own fixed full-viewport
+	   layers (the /journey map and panel) start below it using this. */
+	--nav-h: 56px;
+
+	--pure-white: #ffffff;
+	--pure-black: #000000;
+	--primary-color: #9999d2;
+	--secondary-color: #d0dde9;
+	--tertiary-color: #edf0f8;
+	--accent-color: #ff3e00;
+	--heading-color: var(--ink);
+	--text-color: var(--muted);
+	--background-without-opacity: rgba(255, 255, 255, 0.7);
+	--column-width: 42rem;
+	--column-margin-top: 4rem;
+}
+
+/* No 100vh here: on iPhones it is taller than what shows, so the whole page could
+   slide up inside it and leave a gap at the bottom. <main> has the height. */
+body {
+	margin: 0;
+	background-color: var(--paper);
+	color: var(--ink);
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Visually hidden but accessible to screen readers and search engine crawlers.
+   Use for page-level <h1>s on routes where a visible heading would break the
+   existing visual design. */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* Headline voice: Instrument Serif is condensed by design, so it needs none of
+   the scaleX faking the earlier Helvetica attempt did. Tight tracking and
+   leading, as in a newspaper masthead. */
+.display {
+	font-family: var(--font-serif);
+	font-weight: 400;
+	letter-spacing: -0.02em;
+	line-height: 0.92;
+	color: var(--ink);
+	margin: 0;
+}
+
+/* Small caps meta line — kicker, dateline, section label. */
+.colophon {
+	font-family: var(--font-sans);
+	font-weight: 500;
+	font-size: 0.72rem;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+/* Hover magnifier (src/lib/actions/magnify.ts). These spans are created at
+   runtime, so component-scoped styles can't reach them — they live here. */
+.mag-word {
+	white-space: nowrap;
+}
+
+.mag-letter {
+	display: inline-block;
+	transform-origin: center 65%;
+	transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+	will-change: transform;
+}
+
+h1,
+h2,
+p {
+	font-weight: 400;
+	color: var(--heading-color);
+}
+
+p {
+	line-height: 1.5;
+}
+
+a {
+	color: var(--pure-white);
+	text-decoration: none;
+}
+
+a:hover {
+	color: var(--pure-black);
+	font-weight: 800;
+}
+
+h1 {
+	font-size: 2rem;
+	margin-top: 0;
+}
+
+h2 {
+	font-size: 1rem;
+}
+
+code {
+	padding: 0 3px;
+	border: 1px solid #ccc;
+	border-radius: 2px;
+	background: #fff;
+}
+pre.code > code {
+	display: block;
+	padding: 2px 5px;
+	border: 1px solid #ddd;
+	background: #fff;
+	border-left-width: 3px;
+}
+
+pre {
+	font-size: 16px;
+	font-family: var(--font-mono);
+	background-color: rgba(255, 255, 255, 0.45);
+	border-radius: 3px;
+	box-shadow: 2px 2px 6px rgb(255 255 255 / 25%);
+	padding: 0.5em;
+	overflow-x: auto;
+	color: var(--text-color);
+}
+
+img {
+	max-width: 36rem;
+	width: 80%;
+	display: block;
+	margin: 0 auto;
+}
+
+@media (min-width: 720px) {
+	h1 {
+		font-size: 2.4rem;
+	}
+}

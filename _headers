@@ -1,0 +1,24 @@
+# Security headers for every static asset and prerendered page.
+# SvelteKit emits the Content-Security-Policy itself (see vite.config.ts) as a
+# <meta> tag, but frame-ancestors is ignored in meta — hence X-Frame-Options
+# here. SSR responses never pass through this file, so hooks.server.ts sets the
+# same four headers for those.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+
+# Icons, images and the manifest are not content-hashed, so they must not be
+# `immutable` — a changed favicon would otherwise be pinned in caches for a
+# year. A week is a reasonable trade against revalidating on every visit.
+# SvelteKit's own /_app/immutable/* assets ARE hashed and get a year; the
+# adapter appends that rule below this block.
+/*.png
+  Cache-Control: public, max-age=604800
+/*.svg
+  Cache-Control: public, max-age=604800
+/*.ico
+  Cache-Control: public, max-age=604800
+/manifest.json
+  Cache-Control: public, max-age=86400
