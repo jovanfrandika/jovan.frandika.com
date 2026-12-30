@@ -83,13 +83,13 @@
 				should be doing by hand.
 			</p>
 			<p>
-				On the side I'm building <a
+				On the side, a friend and I are building at <a
 					class="inline"
 					href="https://spelvia.com"
 					target="_blank"
 					rel="noreferrer noopener">Spelvia</a
-				> with a friend: software for photos and coding agents. It runs on your own machine, and most
-				of it is open source.
+				>. We make software for photos and coding agents that runs on your machine, not ours, and
+				most of it is open source.
 			</p>
 			<p>
 				<em>Tenebrae Lux</em> is the idea I try to live by: to be a light in the dark — and not only in

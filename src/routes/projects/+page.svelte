@@ -78,8 +78,8 @@
 			stack: 'Svelte · WebGL',
 			status: 'Released',
 			platform: 'Web',
-			href: 'https://pandora.frandika.com',
-			hrefLabel: 'pandora.frandika.com'
+			href: 'https://pandora.spelvia.com',
+			hrefLabel: 'pandora.spelvia.com'
 		}
 	];
 
